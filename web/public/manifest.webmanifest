@@ -1,0 +1,24 @@
+{
+  "name": "نبراس",
+  "short_name": "نبراس",
+  "description": "منصة الدروس الخصوصية: مدرسون موثوقون يصلون إليك",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "/",
+  "start_url": "/",
+  "categories": ["education"],
+  "shortcuts": [
+    { "name": "ابحث عن مدرس", "short_name": "بحث", "url": "/" },
+    { "name": "حجوزاتي", "short_name": "حجوزاتي", "url": "/bookings" },
+    { "name": "الإشعارات", "short_name": "الإشعارات", "url": "/notifications" }
+  ],
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f6fa",
+  "theme_color": "#161b3d",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

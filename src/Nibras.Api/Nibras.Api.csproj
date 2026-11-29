@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\Nibras.Application\Nibras.Application.csproj" />
+    <ProjectReference Include="..\Nibras.Infrastructure\Nibras.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- النشر (Visual Studio WebDeploy أو dotnet publish): نبني الواجهة (web/) وندخل web/dist في wwwroot الناتج، فيخدمها الـ API من نفس الأصل.
+       لتخطي بناء الواجهة (مثلًا بُنيت يدويًا): -p:SkipSpaBuild=true. لا يعمل مع البناء العادي ولا الاختبارات. -->
+  <PropertyGroup>
+    <SpaDir>$(MSBuildThisFileDirectory)..\..\web\</SpaDir>
+  </PropertyGroup>
+  <Target Name="BuildSpa" BeforeTargets="ComputeResolvedFilesToPublishList" Condition="'$(SkipSpaBuild)' != 'true' And Exists('$(SpaDir)package.json')">
+    <Message Importance="high" Text="بناء الواجهة (npm install + npm run build) ..." />
+    <Exec Command="npm install" WorkingDirectory="$(SpaDir)" />
+    <Exec Command="npm run build" WorkingDirectory="$(SpaDir)" />
+  </Target>
+  <Target Name="IncludeSpaInPublish" AfterTargets="BuildSpa" BeforeTargets="ComputeResolvedFilesToPublishList" Condition="Exists('$(SpaDir)dist\index.html')">
+    <ItemGroup>
+      <SpaFile Include="$(SpaDir)dist\**\*" />
+      <ResolvedFileToPublish Include="@(SpaFile)" RelativePath="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Nibras.Domain/Nibras.Domain.csproj" />
+    <Project Path="src/Nibras.Application/Nibras.Application.csproj" />
+    <Project Path="src/Nibras.Infrastructure/Nibras.Infrastructure.csproj" />
+    <Project Path="src/Nibras.Api/Nibras.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nibras.Tests/Nibras.Tests.csproj" />
+  </Folder>
+</Solution>

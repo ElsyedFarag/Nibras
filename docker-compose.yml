@@ -1,0 +1,91 @@
+# بيئة تجريبية (Staging) على خادم واحد: SQL Server + API + الواجهة خلف nginx.
+# التشغيل:  cp env.staging.example .env   (عدّل القيم)   ثم   docker compose up -d --build
+# الأسرار كلها في .env (ولا يُضاف إلى Git). لا قيم حقيقية في هذا الملف.
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?set SA_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: "Server=db;Database=Nibras;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
+      Otp__HmacKey: ${OTP_HMAC_KEY:?}
+      Storage__UrlSigningKey: ${STORAGE_URL_SIGNING_KEY:?}
+      Cors__AllowedOrigins__0: ${PUBLIC_ORIGIN:?}
+      DataProtection__KeysPath: /data/dp-keys
+      DataProtection__CertificatePath: /run/secrets/dp-cert.pfx
+      DataProtection__CertificatePassword: ${DP_CERT_PASSWORD:?}
+      Storage__RootPath: /data/private-files
+      Sms__Provider: ${SMS_PROVIDER:-Fake}
+      Sms__ApiKey: ${SMS_API_KEY:-}
+      Sms__SenderName: ${SMS_SENDER_NAME:-}
+      Email__Provider: ${EMAIL_PROVIDER:-None}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM:-}
+      Payments__Provider: ${PAYMENTS_PROVIDER:-Moyasar}
+      Payments__ApiKey: ${PAYMENTS_API_KEY:?}
+      Payments__WebhookSecret: ${PAYMENTS_WEBHOOK_SECRET:?}
+      Payments__RealPaymentsEnabled: "false"
+      Payments__SuccessUrl: ${PUBLIC_ORIGIN}/bookings?payment=return
+      Payments__BackUrl: ${PUBLIC_ORIGIN}/bookings?payment=cancelled
+      Database__AutoInitialize: "true"   # يطبّق الهجرات عند الإقلاع (في Production يتوقف الإقلاع إن لم توجد هجرات)
+      Meetings__Provider: ${MEETINGS_PROVIDER:-Jitsi}
+      Meetings__BaseUrl: ${MEETINGS_BASE_URL:?}
+      # مدير أولي يُنشأ عند أول إقلاع فقط؛ يُطبع مفتاح TOTP مرة واحدة في سجل الـ API (docker compose logs api)
+      Seed__AdminIdentifier: ${SEED_ADMIN_IDENTIFIER:?set SEED_ADMIN_IDENTIFIER in .env}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in .env}
+    volumes:
+      - apidata:/data
+      - ./secrets/dp-cert.pfx:/run/secrets/dp-cert.pfx:ro
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    depends_on:
+      - api
+    # لا منفذ منشور: لا يصل إليه إلا caddy داخل الشبكة. نشره للعامة يفتح تزوير X-Forwarded-For (انظر web/nginx.conf).
+    restart: unless-stopped
+
+  # HTTPS تلقائي (Let's Encrypt) والكوكي Secure يتطلب HTTPS. PUBLIC_DOMAIN دون https:// (مثل staging.example.sa)
+  # ويجب أن يشير DNS له إلى هذا الخادم، والمنفذان 80 و443 مفتوحان.
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  apidata:
+  caddydata:
+  caddyconfig:
